@@ -1,0 +1,1313 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>교실 공기질 연구실 (Air Quality Data Lab)</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Plotly.js for interactive scientific charts -->
+  <script src="https://cdn.plot.ly/plotly-2.32.0.min.js"></script>
+  <!-- Google Fonts: Inter & Noto Sans KR -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+KR:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    body {
+      font-family: 'Inter', 'Noto Sans KR', -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: #f5f8fd;
+      color: #1f2937;
+    }
+    .hero-banner {
+      padding: 28px 32px;
+      border-radius: 20px;
+      background: linear-gradient(120deg, #e8f1ff, #f4f9ff);
+      border: 1px solid #dbe7f8;
+    }
+    .kicker {
+      color: #4e77ae;
+      font-size: 12px;
+      font-weight: 800;
+      letter-spacing: 2px;
+    }
+    .card {
+      background: #ffffff;
+      border: 1px solid #e2eaf5;
+      border-radius: 16px;
+      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.03);
+    }
+    .metric-card {
+      background: #ffffff;
+      border: 1px solid #e2eaf5;
+      padding: 16px;
+      border-radius: 14px;
+      box-shadow: 0 1px 2px rgba(15, 23, 42, 0.03);
+    }
+    .note-box {
+      padding: 14px 17px;
+      border-radius: 12px;
+      background: #edf4ff;
+      border-left: 4px solid #4c83d8;
+      color: #365271;
+      line-height: 1.65;
+    }
+    .warn-box {
+      padding: 14px 17px;
+      border-radius: 12px;
+      background: #fff7e9;
+      border-left: 4px solid #e9a23b;
+      color: #75521e;
+      line-height: 1.65;
+    }
+    .good-box {
+      padding: 14px 17px;
+      border-radius: 12px;
+      background: #edf9f2;
+      border-left: 4px solid #28a36a;
+      color: #285d45;
+      line-height: 1.65;
+    }
+    .tab-btn {
+      transition: all 0.18s ease;
+    }
+    .tab-btn.active {
+      color: #173b75;
+      border-bottom: 3px solid #3478c8;
+      background-color: #ffffff;
+      font-weight: 700;
+    }
+    input[type="range"] {
+      accent-color: #3478c8;
+    }
+    .preset-btn {
+      transition: all 0.15s ease;
+    }
+    .preset-btn:hover {
+      background-color: #dbe7f8;
+      border-color: #93b7ea;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- Main Container -->
+  <div class="w-full max-w-[1380px] mx-auto px-4 sm:px-6 lg:px-8 py-6 flex-1">
+
+    <!-- Hero Header -->
+    <header class="hero-banner mb-6 shadow-sm">
+      <div class="kicker">AIR QUALITY DATA LAB · WINTER CLASSROOM PROJECT</div>
+      <h1 class="text-[#173b75] text-2xl sm:text-4xl font-extrabold leading-tight my-2.5">
+        공기질을 수치로 읽고<br class="sm:hidden"> 더 나은 교실을 설계하다
+      </h1>
+      <p class="text-[#526783] text-sm sm:text-base leading-relaxed max-w-3xl">
+        실제 측정한 이산화탄소와 내부 온도 데이터를 분석하고, 현재·목표 CO₂ 농도와 환기·히터 시간을 조절해 교실 환경의 변화를 살펴보는 탐구 웹앱
+      </p>
+    </header>
+
+    <!-- Global Error Banner -->
+    <div id="globalError" class="hidden mb-5 p-4 rounded-xl bg-red-50 border border-red-200 text-red-700 text-sm"></div>
+
+    <!-- Navigation Tabs (4 clean tabs, Simulator first) -->
+    <nav class="flex overflow-x-auto border-b border-[#dbe7f8] mb-6 gap-1" aria-label="메인 탭">
+      <button data-tab="t-sim" class="tab-btn active px-4 py-3 text-sm whitespace-nowrap rounded-t-xl text-[#526783] hover:text-[#173b75]">
+        🎛️ 환기 시뮬레이터
+      </button>
+      <button data-tab="t-data" class="tab-btn px-4 py-3 text-sm whitespace-nowrap rounded-t-xl text-[#526783] hover:text-[#173b75]">
+        📈 실제 측정 데이터
+      </button>
+      <button data-tab="t-overview" class="tab-btn px-4 py-3 text-sm whitespace-nowrap rounded-t-xl text-[#526783] hover:text-[#173b75]">
+        🏠 한눈에 보기
+      </button>
+      <button data-tab="t-guide" class="tab-btn px-4 py-3 text-sm whitespace-nowrap rounded-t-xl text-[#526783] hover:text-[#173b75]">
+        🌿 환기 가이드 &amp; 탐구 노트
+      </button>
+    </nav>
+
+    <!-- ==================== TAB 1: 환기 시뮬레이터 (DEFAULT) ==================== -->
+    <section id="t-sim" class="tab-panel">
+      <div class="flex flex-col md:flex-row md:items-end justify-between gap-3 mb-5">
+        <div>
+          <h2 class="text-xl font-bold text-[#173b75]">50분 교실 공기질 시뮬레이터 (약 20명 재실 가정)</h2>
+          <p class="text-sm text-[#526783] mt-0.5">실제 수업 시간 <strong>50분</strong> 동안 <strong>CO₂(1,000 ppm 이하)</strong>와 <strong>온도(18~20℃)</strong> 두 가지 고정 기준을 모두 충족해야 목표 달성입니다.</p>
+        </div>
+        <!-- Quick Preset Buttons -->
+        <div class="flex flex-wrap gap-2">
+          <button id="presetActual" type="button" class="preset-btn text-xs font-semibold px-3 py-2 rounded-lg bg-[#edf4ff] text-[#173b75] border border-[#cbdcf7]">
+            교실 초기값 (2,299 ppm)
+          </button>
+          <button id="presetBreak" type="button" class="preset-btn text-xs font-semibold px-3 py-2 rounded-lg bg-[#edf4ff] text-[#173b75] border border-[#cbdcf7]">
+            수업 시작 (1,000 ppm, 10분 환기)
+          </button>
+          <button id="presetLunch" type="button" class="preset-btn text-xs font-semibold px-3 py-2 rounded-lg bg-[#edf4ff] text-[#173b75] border border-[#cbdcf7]">
+            집중 환기 (1,000 ppm, 25분 환기)
+          </button>
+          <button id="presetMax" type="button" class="preset-btn text-xs font-semibold px-3 py-2 rounded-lg bg-emerald-50 text-emerald-800 border border-emerald-200 hover:bg-emerald-100">
+            최대 환기 (50분)
+          </button>
+        </div>
+      </div>
+
+      <!-- Controls Panel -->
+      <div class="card p-5 mb-5 grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-6 items-center">
+        <!-- 1) Start CO2 -->
+        <div>
+          <div class="flex justify-between items-center mb-2">
+            <label for="currentCo2Num" class="text-sm font-semibold text-[#173b75]">시작 CO₂ 농도</label>
+            <div class="flex items-center gap-1">
+              <input type="number" id="currentCo2Num" min="400" max="3500" step="10" value="1000" class="w-20 px-2 py-1 text-right text-sm font-bold text-[#173b75] border border-[#cbd5e1] rounded-lg focus:outline-none focus:ring-2 focus:ring-[#3478c8]">
+              <span class="text-xs text-[#64748b]">ppm</span>
+            </div>
+          </div>
+          <input type="range" id="currentCo2Slider" min="400" max="3500" step="10" value="1000" class="w-full cursor-pointer">
+          <div class="flex justify-between text-[11px] text-[#64748b] mt-1">
+            <span>400 ppm</span>
+            <span>3,500 ppm</span>
+          </div>
+        </div>
+
+        <!-- 2) Locked Fixed Targets (CO2 + Temperature) -->
+        <div class="bg-[#f8fbff] border border-[#dbe7f8] rounded-xl p-3.5">
+          <div class="flex items-center justify-between mb-2">
+            <span class="text-xs font-bold text-[#173b75]">🔒 고정 목표 기준</span>
+            <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-[#e2eaf5] text-[#4e77ae]">조절 불가</span>
+          </div>
+          <div class="space-y-1.5 text-xs">
+            <div class="flex justify-between items-center">
+              <span class="text-[#526783]">목표 CO₂</span>
+              <span class="font-bold text-emerald-700">1,000 ppm 이하</span>
+            </div>
+            <div class="flex justify-between items-center">
+              <span class="text-[#526783]">목표 온도</span>
+              <span class="font-bold text-blue-700">18.0 ~ 20.0 ℃</span>
+            </div>
+          </div>
+          <p class="text-[10px] text-[#64748b] mt-2 leading-tight">학교보건법 시행규칙 기준 (둘 다 충족 시 달성)</p>
+        </div>
+
+        <!-- 3) Ventilation Time (0~50 min) -->
+        <div>
+          <div class="flex justify-between items-center mb-2">
+            <label for="ventTimeNum" class="text-sm font-semibold text-[#173b75]">🪟 환기 시간</label>
+            <div class="flex items-center gap-1">
+              <input type="number" id="ventTimeNum" min="0" max="50" step="1" value="10" class="w-16 px-2 py-1 text-right text-sm font-bold text-blue-700 border border-[#cbd5e1] rounded-lg focus:outline-none focus:ring-2 focus:ring-[#3478c8]">
+              <span class="text-xs text-[#64748b]">분</span>
+            </div>
+          </div>
+          <input type="range" id="ventTimeSlider" min="0" max="50" step="1" value="10" class="w-full cursor-pointer">
+          <div class="flex justify-between text-[11px] text-[#64748b] mt-1">
+            <span>0분 (미환기 50분)</span>
+            <span>50분 (전 구간 환기)</span>
+          </div>
+        </div>
+
+        <!-- 4) Heater Time (0~50 min, default 0) -->
+        <div>
+          <div class="flex justify-between items-center mb-2">
+            <label for="heaterTimeNum" class="text-sm font-semibold text-[#173b75]">🔥 히터 가동 시간</label>
+            <div class="flex items-center gap-1">
+              <input type="number" id="heaterTimeNum" min="0" max="50" step="1" value="0" class="w-16 px-2 py-1 text-right text-sm font-bold text-amber-700 border border-[#cbd5e1] rounded-lg focus:outline-none focus:ring-2 focus:ring-[#3478c8]">
+              <span class="text-xs text-[#64748b]">분</span>
+            </div>
+          </div>
+          <input type="range" id="heaterTimeSlider" min="0" max="50" step="1" value="0" class="w-full cursor-pointer">
+          <div class="flex justify-between text-[11px] text-[#64748b] mt-1">
+            <span>0분 (히터 끔)</span>
+            <span>50분</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Inline Model Assumption Note -->
+      <div class="note-box text-xs sm:text-sm mb-5">
+        <strong>적용 실측 모델 안내 (약 20명 재실 · 실제 수업 50분 기준):</strong>
+        교실 첫 5분 측정치(2,299.0 → 2,434.8 ppm)의 <strong>+27.2 ppm/분</strong>을 적용하여, <strong>히터를 켜지 않아도(0분)</strong> 미환기 시간 동안 CO₂가 계속 상승합니다.
+        환기 중에는 <strong>−29.5 ppm/분</strong>으로 감소하며, 온도는 시작 <strong>21.0 ℃</strong>에서 히터 가동 <strong>+0.137 ℃/분</strong>, 미환기·히터 끔 <strong>−0.020 ℃/분</strong>, 환기 중 <strong>−0.034 ℃/분</strong>으로 계산합니다. <strong>히터와 환기가 겹치는 구간</strong>에는 두 변화율을 합산(<strong>+0.137 − 0.034 = +0.103 ℃/분</strong>)하여 적용합니다.
+      </div>
+
+      <!-- Prominent Dual Goal Status Banner -->
+      <div id="simStatusBanner" class="warn-box text-sm mb-5"></div>
+
+      <!-- 4 KPI Metric Cards -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 mb-6">
+        <div class="metric-card">
+          <p class="text-xs font-medium text-[#526783]">50분 후 예상 CO₂</p>
+          <p id="kpiFinalCo2" class="text-2xl font-extrabold text-[#173b75] mt-1">1,793 ppm</p>
+          <span id="kpiCo2Badge" class="inline-block mt-1.5 text-xs font-semibold px-2 py-0.5 rounded-full bg-rose-50 text-rose-700">기준 초과 (&gt; 1,000 ppm)</span>
+        </div>
+        <div class="metric-card">
+          <p class="text-xs font-medium text-[#526783]">50분 후 예상 온도</p>
+          <p id="kpiFinalTemp" class="text-2xl font-extrabold text-[#173b75] mt-1">22.66 ℃</p>
+          <span id="kpiTempBadge" class="inline-block mt-1.5 text-xs font-semibold px-2 py-0.5 rounded-full bg-amber-50 text-amber-700">기준 초과 (&gt; 20.0℃)</span>
+        </div>
+        <div class="metric-card">
+          <p class="text-xs font-medium text-[#526783]">종합 목표 달성 여부</p>
+          <p id="kpiGoalStatus" class="text-2xl font-extrabold text-rose-600 mt-1">미달성</p>
+          <span id="kpiPhaseText" class="inline-block mt-1.5 text-xs text-[#64748b]">미환기 40분 → 환기 10분</span>
+        </div>
+        <div class="metric-card">
+          <p class="text-xs font-medium text-[#526783]">CO₂ 1,000 ppm 달성 최소 환기</p>
+          <p id="kpiMinVent" class="text-2xl font-extrabold text-[#173b75] mt-1">24.0분</p>
+          <span id="kpiGoalExtra" class="inline-block mt-1.5 text-xs text-[#64748b]">50분 수업 내 기준 이하 도달</span>
+        </div>
+      </div>
+
+      <!-- Two Side-by-Side Plotly Charts -->
+      <div class="card px-4 py-2.5 mb-3 flex flex-wrap items-center justify-between gap-2 text-xs sm:text-sm bg-[#f8fbff]">
+        <div class="flex flex-wrap items-center gap-4">
+          <span class="font-bold text-[#173b75]">📍 실시간 탐색 값</span>
+          <span>시간: <strong id="liveTime" class="text-[#173b75]">--분 --초</strong></span>
+          <span>CO₂: <strong id="liveCo2" class="text-blue-700">-- ppm</strong></span>
+          <span>온도: <strong id="liveTemp" class="text-amber-700">-- ℃</strong></span>
+        </div>
+        <span class="text-[11px] text-[#64748b]">그래프 안 아무 곳에나 마우스를 올리면 해당 시간의 수치와 온도가 표시됩니다</span>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-5">
+        <div class="card p-4">
+          <div id="simCo2Chart" class="w-full h-[380px]"></div>
+        </div>
+        <div class="card p-4">
+          <div id="simTempChart" class="w-full h-[380px]"></div>
+        </div>
+      </div>
+
+      <!-- Interpretation Caution -->
+      <div class="warn-box text-sm">
+        <strong>시뮬레이션 해석 시 주의사항</strong><br>
+        위 계산은 짧은 구간에서 측정한 분당 평균 변화율(교실 미환기 5분: +27.2 ppm/분, −0.020 ℃/분 / 교실 환기 14.8분: −29.5 ppm/분, −0.034 ℃/분 / 스터디카페 난방: +0.137 ℃/분)을 50분 동안 일정하게 적용한 교육용 단순 선형 추정입니다. 실제 교실의 변화는 교실 체적, 창문 개방 면적, 외부 기온 및 바람, 재실 인원에 따라 달라질 수 있습니다.
+      </div>
+    </section>
+
+    <!-- ==================== TAB 2: 실제 측정 데이터 ==================== -->
+    <section id="t-data" class="tab-panel hidden">
+      <h2 class="text-xl font-bold text-[#173b75] mb-1">실제 측정 데이터 및 구간별 요약</h2>
+      <p class="text-sm text-[#526783] mb-5">보고서에서 검증된 원자료 평균값과 구간별 변화율을 기본 제공하며, 아래에서 CSV 파일을 올려 시계열 그래프를 직접 확인할 수 있습니다.</p>
+
+      <!-- Pre-loaded Verified Summary Cards -->
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-5 mb-6">
+        <div class="card p-5">
+          <div class="flex items-center justify-between mb-3">
+            <h3 class="text-base font-bold text-[#173b75]">스터디카페 (보조·비교 측정 공간)</h3>
+            <span class="text-xs font-semibold px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700">총 64분 24초</span>
+          </div>
+          <p class="text-xs text-[#64748b] mb-3">조건: 측정 전 1시간 미사용 · 재실 인원 없음 · 난방기 가동 및 환기 구간 측정</p>
+          <div class="grid grid-cols-3 gap-3 text-center">
+            <div class="bg-[#f8fbff] rounded-xl p-3 border border-[#e2eaf5]">
+              <p class="text-[11px] text-[#526783]">CO₂-평균 열</p>
+              <p class="text-lg font-extrabold text-[#173b75] mt-0.5">784.9</p>
+              <p class="text-[11px] text-[#64748b]">ppm</p>
+            </div>
+            <div class="bg-[#f8fbff] rounded-xl p-3 border border-[#e2eaf5]">
+              <p class="text-[11px] text-[#526783]">순간값 평균</p>
+              <p class="text-lg font-extrabold text-[#173b75] mt-0.5">784.1</p>
+              <p class="text-[11px] text-[#64748b]">ppm</p>
+            </div>
+            <div class="bg-[#f8fbff] rounded-xl p-3 border border-[#e2eaf5]">
+              <p class="text-[11px] text-[#526783]">내부 온도 평균</p>
+              <p class="text-lg font-extrabold text-[#173b75] mt-0.5">23.0</p>
+              <p class="text-[11px] text-[#64748b]">℃</p>
+            </div>
+          </div>
+        </div>
+
+        <div class="card p-5">
+          <div class="flex items-center justify-between mb-3">
+            <h3 class="text-base font-bold text-[#173b75]">실제 교실 (주 측정 공간)</h3>
+            <span class="text-xs font-semibold px-2.5 py-1 rounded-full bg-rose-50 text-rose-700">총 19분 50초</span>
+          </div>
+          <p class="text-xs text-[#64748b] mb-3">조건: 학생 21명 + 교사 1명(총 22명) 전 구간 재실 · 난방 미가동</p>
+          <div class="grid grid-cols-3 gap-3 text-center">
+            <div class="bg-[#f8fbff] rounded-xl p-3 border border-[#e2eaf5]">
+              <p class="text-[11px] text-[#526783]">CO₂-평균 열</p>
+              <p class="text-lg font-extrabold text-[#173b75] mt-0.5">2,241.8</p>
+              <p class="text-[11px] text-[#64748b]">ppm</p>
+            </div>
+            <div class="bg-[#f8fbff] rounded-xl p-3 border border-[#e2eaf5]">
+              <p class="text-[11px] text-[#526783]">순간값 평균</p>
+              <p class="text-lg font-extrabold text-[#173b75] mt-0.5">2,233.3</p>
+              <p class="text-[11px] text-[#64748b]">ppm</p>
+            </div>
+            <div class="bg-[#f8fbff] rounded-xl p-3 border border-[#e2eaf5]">
+              <p class="text-[11px] text-[#526783]">내부 온도 평균</p>
+              <p class="text-lg font-extrabold text-[#173b75] mt-0.5">23.5</p>
+              <p class="text-[11px] text-[#64748b]">℃</p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Highlight Callout: Transient CO2 Spike -->
+      <div class="note-box text-sm mb-6">
+        <strong>🔍 시계열 원자료에서 발견한 주요 현상: 환기 직후 일시적 CO₂ 상승</strong><br>
+        실제 교실에서 환기를 시작한 약 <strong>300초(05:00)</strong> 직후, 이산화탄소 평균 계열 농도는 즉시 하락하지 않고 약 <strong>414초(06:54)</strong>까지 <strong>2,434.8 ppm → 2,462.7 ppm</strong>으로 약 1분 54초간 일시적으로 상승한 뒤 전반적인 감소세로 전환되었습니다. 이는 창문 개방 직후의 실내 공기 혼합 과정, 센서 위치 및 반응 지연 등이 복합적으로 작용한 결과로 해석되며, 향후 후속 탐구 주제로 설정했습니다.
+      </div>
+
+      <!-- Verified Segment Tables -->
+      <div class="grid grid-cols-1 gap-6 mb-8">
+        <!-- Study Cafe Table -->
+        <div class="card overflow-hidden">
+          <div class="px-5 py-3.5 bg-[#f0f5fc] border-b border-[#e2eaf5]">
+            <h3 class="text-sm font-bold text-[#173b75]">[표 1] 스터디카페 전체 측정 구간 및 변화율 (총 64분 24초)</h3>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-sm text-left min-w-[680px]">
+              <thead class="bg-[#f8fbff] text-[#365271] text-xs">
+                <tr>
+                  <th class="px-4 py-3 font-bold">구간 구분</th>
+                  <th class="px-4 py-3 font-bold">측정 시간</th>
+                  <th class="px-4 py-3 font-bold">구간 길이</th>
+                  <th class="px-4 py-3 font-bold">온도 변화 (분당 평균)</th>
+                  <th class="px-4 py-3 font-bold">CO₂ 변화 (분당 평균)</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-[#e2eaf5] text-[#334155]">
+                <tr class="hover:bg-[#f8fbff]">
+                  <td class="px-4 py-3 font-medium">초기 구간</td>
+                  <td class="px-4 py-3">00:00 ~ 29:09</td>
+                  <td class="px-4 py-3">29분 09초</td>
+                  <td class="px-4 py-3 text-[#64748b]" colspan="2">초기 온도·농도 변동 존재 (조작 기록 미확인)</td>
+                </tr>
+                <tr class="hover:bg-[#f8fbff]">
+                  <td class="px-4 py-3 font-medium">난방 구간</td>
+                  <td class="px-4 py-3">29:09 ~ 53:19</td>
+                  <td class="px-4 py-3">24분 10초</td>
+                  <td class="px-4 py-3">21.8 → 25.1℃ <span class="text-amber-600 font-semibold">(+0.137℃/분)</span></td>
+                  <td class="px-4 py-3">805.1 → 852.5 ppm <span class="text-[#475569] font-semibold">(+2.0 ppm/분)</span></td>
+                </tr>
+                <tr class="hover:bg-[#f8fbff]">
+                  <td class="px-4 py-3 font-medium">난방 종료 후 환기 전</td>
+                  <td class="px-4 py-3">53:19 ~ 55:54</td>
+                  <td class="px-4 py-3">2분 35초</td>
+                  <td class="px-4 py-3 text-[#64748b]" colspan="2">852.5 → 853.7 ppm (+1.2 ppm, 원인 특정 어려움)</td>
+                </tr>
+                <tr class="hover:bg-[#f8fbff]">
+                  <td class="px-4 py-3 font-medium">환기 구간</td>
+                  <td class="px-4 py-3">55:54 ~ 64:24</td>
+                  <td class="px-4 py-3">8분 30초</td>
+                  <td class="px-4 py-3">25.1 → 23.5℃ <span class="text-blue-600 font-semibold">(−0.188℃/분)</span></td>
+                  <td class="px-4 py-3">853.7 → 743.6 ppm <span class="text-emerald-600 font-semibold">(−13.0 ppm/분)</span></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Classroom Table -->
+        <div class="card overflow-hidden">
+          <div class="px-5 py-3.5 bg-[#f0f5fc] border-b border-[#e2eaf5]">
+            <h3 class="text-sm font-bold text-[#173b75]">[표 2] 실제 교실 측정 구간 및 변화율 (총 19분 50초, 22명 재실)</h3>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-sm text-left min-w-[680px]">
+              <thead class="bg-[#f8fbff] text-[#365271] text-xs">
+                <tr>
+                  <th class="px-4 py-3 font-bold">구간 구분</th>
+                  <th class="px-4 py-3 font-bold">측정 시간</th>
+                  <th class="px-4 py-3 font-bold">구간 길이</th>
+                  <th class="px-4 py-3 font-bold">온도 변화 (분당 평균)</th>
+                  <th class="px-4 py-3 font-bold">CO₂ 변화 (분당 평균)</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-[#e2eaf5] text-[#334155]">
+                <tr class="hover:bg-[#f8fbff]">
+                  <td class="px-4 py-3 font-medium">미환기 구간</td>
+                  <td class="px-4 py-3">00:00 ~ 05:00</td>
+                  <td class="px-4 py-3">5분 0초</td>
+                  <td class="px-4 py-3">23.8 → 23.7℃ <span class="text-[#475569] font-semibold">(−0.020℃/분)</span></td>
+                  <td class="px-4 py-3">2,299.0 → 2,434.8 ppm <span class="text-rose-600 font-semibold">(+27.2 ppm/분)</span></td>
+                </tr>
+                <tr class="hover:bg-[#f8fbff]">
+                  <td class="px-4 py-3 font-medium">환기 구간</td>
+                  <td class="px-4 py-3">05:00 ~ 19:50</td>
+                  <td class="px-4 py-3">14분 50초</td>
+                  <td class="px-4 py-3">23.7 → 23.2℃ <span class="text-blue-600 font-semibold">(−0.034℃/분)</span></td>
+                  <td class="px-4 py-3">2,434.8 → 1,997.1 ppm <span class="text-emerald-600 font-semibold">(−29.5 ppm/분)</span></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- Optional Raw CSV Uploader Section -->
+      <div class="card p-5">
+        <h3 class="text-base font-bold text-[#173b75] mb-1">📂 원자료 CSV 직접 올려서 시계열 그래프 보기 (선택)</h3>
+        <p class="text-xs text-[#64748b] mb-4">UTF-8 / EUC-KR 인코딩을 자동으로 인식합니다. 파일을 올리면 아래에 시계열 그래프와 기초 통계가 나타납니다.</p>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-5">
+          <div>
+            <label for="classroomFile" class="block text-xs font-semibold text-[#365271] mb-1.5">실제 교실 CSV 업로드</label>
+            <input type="file" id="classroomFile" accept=".csv" class="block w-full text-xs text-slate-500 file:mr-3 file:py-2 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-[#edf4ff] file:text-[#173b75] hover:file:bg-[#dbe7f8] cursor-pointer border border-[#e2eaf5] rounded-lg p-1.5 bg-[#f9fbff]">
+            <p id="classroomStatus" class="text-[11px] text-[#64748b] mt-1">파일 미선택</p>
+          </div>
+          <div>
+            <label for="cafeFile" class="block text-xs font-semibold text-[#365271] mb-1.5">스터디카페 CSV 업로드</label>
+            <input type="file" id="cafeFile" accept=".csv" class="block w-full text-xs text-slate-500 file:mr-3 file:py-2 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-[#edf4ff] file:text-[#173b75] hover:file:bg-[#dbe7f8] cursor-pointer border border-[#e2eaf5] rounded-lg p-1.5 bg-[#f9fbff]">
+            <p id="cafeStatus" class="text-[11px] text-[#64748b] mt-1">파일 미선택</p>
+          </div>
+        </div>
+
+        <div id="rawChartControls" class="hidden mb-4 flex flex-wrap gap-6 bg-[#f8fbff] p-3 rounded-xl border border-[#e2eaf5] text-sm">
+          <div class="flex items-center gap-3">
+            <span class="font-bold text-[#173b75] text-xs">장소:</span>
+            <label class="flex items-center gap-1.5 cursor-pointer"><input type="radio" name="placeRadio" value="classroom" checked class="accent-[#3478c8]">실제 교실</label>
+            <label class="flex items-center gap-1.5 cursor-pointer"><input type="radio" name="placeRadio" value="cafe" class="accent-[#3478c8]">스터디카페</label>
+          </div>
+          <div class="flex items-center gap-3">
+            <span class="font-bold text-[#173b75] text-xs">항목:</span>
+            <label class="flex items-center gap-1.5 cursor-pointer"><input type="radio" name="metricRadio" value="co2" checked class="accent-[#3478c8]">CO₂ 농도</label>
+            <label class="flex items-center gap-1.5 cursor-pointer"><input type="radio" name="metricRadio" value="temp" class="accent-[#3478c8]">내부 온도</label>
+          </div>
+        </div>
+
+        <div id="measurementContent" class="hidden">
+          <div id="measurementChart" class="w-full h-[380px] mb-4"></div>
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+            <div class="bg-[#f8fbff] border border-[#e2eaf5] rounded-xl p-3">
+              <p class="text-[11px] text-[#526783]">평균</p>
+              <p id="statMean" class="text-lg font-bold text-[#173b75]">-</p>
+            </div>
+            <div class="bg-[#f8fbff] border border-[#e2eaf5] rounded-xl p-3">
+              <p class="text-[11px] text-[#526783]">최솟값</p>
+              <p id="statMin" class="text-lg font-bold text-[#173b75]">-</p>
+            </div>
+            <div class="bg-[#f8fbff] border border-[#e2eaf5] rounded-xl p-3">
+              <p class="text-[11px] text-[#526783]">최댓값</p>
+              <p id="statMax" class="text-lg font-bold text-[#173b75]">-</p>
+            </div>
+            <div class="bg-[#f8fbff] border border-[#e2eaf5] rounded-xl p-3">
+              <p class="text-[11px] text-[#526783]">기록 수</p>
+              <p id="statCount" class="text-lg font-bold text-[#173b75]">-</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 3: 한눈에 보기 ==================== -->
+    <section id="t-overview" class="tab-panel hidden">
+      <h2 class="text-xl font-bold text-[#173b75] mb-4">측정 결과 한눈에 보기</h2>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 mb-6">
+        <div class="metric-card">
+          <p class="text-xs font-medium text-[#526783]">스터디카페 평균 CO₂</p>
+          <p class="text-2xl font-extrabold text-[#173b75] mt-1">784.9 ppm</p>
+          <span class="inline-block mt-1.5 text-xs px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700">빈 공간 · 난방 가동</span>
+        </div>
+        <div class="metric-card">
+          <p class="text-xs font-medium text-[#526783]">실제 교실 평균 CO₂</p>
+          <p class="text-2xl font-extrabold text-[#173b75] mt-1">2,241.8 ppm</p>
+          <span class="inline-block mt-1.5 text-xs px-2 py-0.5 rounded-full bg-rose-50 text-rose-700">총 22명 재실 · 난방 미가동</span>
+        </div>
+        <div class="metric-card">
+          <p class="text-xs font-medium text-[#526783]">두 공간 평균 농도 비</p>
+          <p class="text-2xl font-extrabold text-[#173b75] mt-1">약 2.86배</p>
+          <span class="inline-block mt-1.5 text-xs px-2 py-0.5 rounded-full bg-blue-50 text-blue-700">교실 평균 ÷ 스터디카페 평균</span>
+        </div>
+        <div class="metric-card">
+          <p class="text-xs font-medium text-[#526783]">교실 환기 중 온도 변화</p>
+          <p class="text-2xl font-extrabold text-[#173b75] mt-1">−0.5 ℃</p>
+          <span class="inline-block mt-1.5 text-xs px-2 py-0.5 rounded-full bg-amber-50 text-amber-700">23.7℃ → 23.2℃ (14.8분)</span>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        <div class="lg:col-span-7 card p-4">
+          <div id="overviewBarChart" class="w-full h-[340px]"></div>
+        </div>
+        <div class="lg:col-span-5 flex flex-col justify-center gap-4">
+          <h3 class="text-base font-bold text-[#173b75]">핵심 요약</h3>
+          <div class="note-box text-sm">
+            <strong>교실 환기 전후 변화</strong><br>
+            약 14.8분간의 자연 환기 동안 교실 CO₂ 평균 계열 농도는 2,434.8 ppm에서 1,997.1 ppm으로 437.7 ppm 감소했습니다. 그러나 단기 자연 환기만으로 1,000 ppm 이하까지 낮추지 못했습니다.
+          </div>
+          <div class="warn-box text-sm">
+            <strong>비교 측정 공간과 주 측정 공간의 구분</strong><br>
+            스터디카페와 실제 교실은 공간 구조, 체적, 난방 여부, 측정 시간이 서로 다르므로 엄밀한 대조군·실험군이 아닌 <strong>비교 참고용 측정 공간</strong>으로 해석해야 합니다.
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 4: 환기 가이드 & 탐구 노트 ==================== -->
+    <section id="t-guide" class="tab-panel hidden">
+      <h2 class="text-xl font-bold text-[#173b75] mb-4">겨울철 교실 권장 환기 가이드</h2>
+
+      <!-- 3-Step Guide -->
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-5 mb-6">
+        <div class="card p-6">
+          <div class="text-sm font-bold text-[#4e77ae] mb-1">🌬️ 01</div>
+          <p class="text-sm font-bold text-[#173b75]">매 쉬는 시간</p>
+          <h3 class="text-2xl font-extrabold text-[#173b75] my-2">약 10분</h3>
+          <p class="text-sm text-[#526783] leading-relaxed">
+            짧은 자연 환기로 농도를 1,000 ppm 이하로 완전히 낮추기는 어렵지만, 매 쉬는 시간 규칙적으로 창문을 열어 CO₂가 과도하게 누적되는 것을 지연시킵니다.
+          </p>
+        </div>
+        <div class="card p-6">
+          <div class="text-sm font-bold text-[#4e77ae] mb-1">🪟 02</div>
+          <p class="text-sm font-bold text-[#173b75]">점심시간 (잠정 실천 방안)</p>
+          <h3 class="text-2xl font-extrabold text-[#173b75] my-2">학급 협의 후 10~15분</h3>
+          <p class="text-sm text-[#526783] leading-relaxed">
+            자습 학생과 협의하여 급식 이동 직후 집중 환기하거나 창가 자리를 피한 부분 환기를 시행합니다. 실제 적용 과정에서 온도와 CO₂ 변화를 확인해 조정합니다.
+          </p>
+        </div>
+        <div class="card p-6">
+          <div class="text-sm font-bold text-[#4e77ae] mb-1">🏫 03</div>
+          <p class="text-sm font-bold text-[#173b75]">종례 후 + 기계식 환기</p>
+          <h3 class="text-2xl font-extrabold text-[#173b75] my-2">충분한 환기 병행</h3>
+          <p class="text-sm text-[#526783] leading-relaxed">
+            오후 수업 동안 누적된 공기가 다음 날로 넘어가지 않도록 종례 후 환기하며, 외기 유입·배출이 가능한 기계식 환기 설비의 확인 및 병행 가동을 제안합니다.
+          </p>
+        </div>
+      </div>
+
+      <!-- Rate Calculator -->
+      <div class="card p-5 mb-6">
+        <h3 class="text-base font-bold text-[#173b75] mb-3">🧮 분당 평균 변화율 계산기</h3>
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-4">
+          <div>
+            <label for="calcStart" class="block text-xs font-semibold text-[#526783] mb-1">시작 CO₂ (ppm)</label>
+            <input type="number" id="calcStart" value="2299.0" min="0" step="10" class="w-full px-3 py-2 rounded-lg border border-[#cbd5e1] text-sm focus:outline-none focus:ring-2 focus:ring-[#3478c8]">
+          </div>
+          <div>
+            <label for="calcEnd" class="block text-xs font-semibold text-[#526783] mb-1">끝 CO₂ (ppm)</label>
+            <input type="number" id="calcEnd" value="2434.8" min="0" step="10" class="w-full px-3 py-2 rounded-lg border border-[#cbd5e1] text-sm focus:outline-none focus:ring-2 focus:ring-[#3478c8]">
+          </div>
+          <div>
+            <label for="calcMinutes" class="block text-xs font-semibold text-[#526783] mb-1">측정 시간 (분)</label>
+            <input type="number" id="calcMinutes" value="5.0" min="0.1" step="0.5" class="w-full px-3 py-2 rounded-lg border border-[#cbd5e1] text-sm focus:outline-none focus:ring-2 focus:ring-[#3478c8]">
+          </div>
+        </div>
+        <div class="bg-[#f8fbff] border border-[#e2eaf5] rounded-xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div>
+            <p class="text-xs font-medium text-[#526783]">분당 평균 변화율</p>
+            <p id="calcResult" class="text-2xl font-extrabold text-[#173b75]">+27.16 ppm/분</p>
+          </div>
+          <span class="text-xs text-[#64748b] bg-white px-3 py-1.5 rounded-lg border border-[#e2eaf5]">
+            계산식: (끝 농도 − 시작 농도) ÷ 측정 시간
+          </span>
+        </div>
+      </div>
+
+      <!-- References Summary -->
+      <div class="card p-5">
+        <h3 class="text-base font-bold text-[#173b75] mb-3">📚 참고문헌 및 법령 기준 요약</h3>
+        <ul class="space-y-3 text-sm text-[#334155]">
+          <li class="leading-relaxed">
+            <strong>임완철 (2015)</strong>, 「교실 내 공기 중 이산화탄소 농도가 학습에 미치는 효과에 대한 문헌 연구」, 『환경교육』, 28(2), 134-145.<br>
+            <span class="text-xs text-[#64748b]">→ 높은 CO₂ 농도가 주의집중 저하 및 학업 수행에 부정적 영향을 미칠 가능성을 문헌으로 분석.</span>
+          </li>
+          <li class="leading-relaxed">
+            <strong>최영태 외 (2020)</strong>, 「초·중·고등학교의 이산화탄소 농도 및 환기량 평가」, 『한국환경보건학회지』, 46(3), 344-352.<br>
+            <span class="text-xs text-[#64748b]">→ 1,000 ppm 유지를 위한 권장 환기량은 <strong>전체 학교 평균 4.9 ACH (고등학교 5.6 ACH)</strong>이나 실제 환기량은 약 3.0 ACH(고등학교 3.10 ACH) 수준. 일반 공기청정기는 CO₂를 제거하지 못함.</span>
+          </li>
+          <li class="leading-relaxed">
+            <strong>학교보건법 시행규칙</strong> [별표 2] 환기·채광·조명·온습도의 조절기준과 환기설비의 구조 및 설치기준 / [별표 4의2] <strong>공기 질 등의 유지·관리기준</strong>.<br>
+            <span class="text-xs text-[#64748b]">→ CO₂ 유지·관리 기준 1,000 ppm 이하(기계 환기장치가 주된 환기 수단인 경우 1,500 ppm 이하), 겨울철 난방 온도 18~20 ℃.</span>
+          </li>
+        </ul>
+      </div>
+    </section>
+
+    <!-- Footer -->
+    <footer class="mt-10 pt-5 border-t border-[#dbe7f8] text-xs text-[#64748b] text-center sm:text-left">
+      교실 공기질 연구실 (Air Quality Data Lab) · 겨울철 교실 환기 데이터 탐구 | 실제 측정 CSV 및 선행 연구 기반
+    </footer>
+  </div>
+
+  <script>
+    // ==================== Verified Measurement Constants ====================
+    const TOTAL_SIM_MINUTES = 50;          // Fixed actual class length: 50 minutes
+    const LEGAL_CO2_LIMIT = 1000;          // Fixed target CO2: <= 1,000 ppm
+    const TEMP_MIN_TARGET = 18.0;          // Fixed target Temp min: 18.0 ℃
+    const TEMP_MAX_TARGET = 20.0;          // Fixed target Temp max: 20.0 ℃
+    const INITIAL_ROOM_TEMP = 21.0;        // Starting classroom temperature (changed from 23.8℃)
+    const RISE_CO2_RATE = 27.2;            // ppm/min (classroom first 5 min: 2299.0 -> 2434.8)
+    const VENT_CO2_RATE = -29.5;           // ppm/min (actual classroom, 14.8 min vent)
+    const NON_VENT_TEMP_RATE = -0.020;     // ℃/min (classroom first 5 min without heater)
+    const VENT_TEMP_RATE = -0.034;         // ℃/min (actual classroom ventilation)
+    const HEATER_TEMP_RATE = 0.137;        // ℃/min (study cafe reference heater rate)
+
+    const appState = {
+      classroom: null,
+      cafe: null,
+      activeTab: 't-sim'
+    };
+
+    function formatMinSec(decimalMinutes) {
+      const totalSeconds = Math.max(0, Math.round(decimalMinutes * 60));
+      const m = Math.floor(totalSeconds / 60);
+      const s = totalSeconds % 60;
+      return `${m}분 ${s}초`;
+    }
+
+    // ==================== Tab Switching ====================
+    document.querySelectorAll('.tab-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const targetId = btn.dataset.tab;
+        appState.activeTab = targetId;
+        document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+        document.querySelectorAll('.tab-panel').forEach(p => p.classList.add('hidden'));
+        btn.classList.add('active');
+        document.getElementById(targetId).classList.remove('hidden');
+
+        // Trigger Plotly resize when switching tabs
+        setTimeout(() => {
+          if (targetId === 't-sim') {
+            Plotly.Plots.resize('simCo2Chart');
+            Plotly.Plots.resize('simTempChart');
+          } else if (targetId === 't-overview') {
+            Plotly.Plots.resize('overviewBarChart');
+          } else if (targetId === 't-data' && !document.getElementById('measurementContent').classList.contains('hidden')) {
+            Plotly.Plots.resize('measurementChart');
+          }
+        }, 50);
+      });
+    });
+
+    // ==================== Tab 1: Simulator Sync & Logic ====================
+    const currentCo2Slider = document.getElementById('currentCo2Slider');
+    const currentCo2Num = document.getElementById('currentCo2Num');
+    const ventTimeSlider = document.getElementById('ventTimeSlider');
+    const ventTimeNum = document.getElementById('ventTimeNum');
+    const heaterTimeSlider = document.getElementById('heaterTimeSlider');
+    const heaterTimeNum = document.getElementById('heaterTimeNum');
+
+    function syncPair(slider, numInput, min, max) {
+      slider.addEventListener('input', () => {
+        numInput.value = slider.value;
+        updateSimulator();
+      });
+      numInput.addEventListener('input', () => {
+        let v = parseFloat(numInput.value);
+        if (Number.isNaN(v)) return;
+        v = Math.max(min, Math.min(max, v));
+        slider.value = v;
+        updateSimulator();
+      });
+    }
+
+    syncPair(currentCo2Slider, currentCo2Num, 400, 3500);
+    syncPair(ventTimeSlider, ventTimeNum, 0, 50);
+    syncPair(heaterTimeSlider, heaterTimeNum, 0, 50);
+
+    // Preset Buttons for 50-minute class
+    document.getElementById('presetActual').addEventListener('click', () => {
+      currentCo2Slider.value = 2299; currentCo2Num.value = 2299;
+      ventTimeSlider.value = 15; ventTimeNum.value = 15;
+      heaterTimeSlider.value = 0; heaterTimeNum.value = 0;
+      updateSimulator();
+    });
+    document.getElementById('presetBreak').addEventListener('click', () => {
+      currentCo2Slider.value = 1000; currentCo2Num.value = 1000;
+      ventTimeSlider.value = 10; ventTimeNum.value = 10;
+      heaterTimeSlider.value = 0; heaterTimeNum.value = 0;
+      updateSimulator();
+    });
+    document.getElementById('presetLunch').addEventListener('click', () => {
+      currentCo2Slider.value = 1000; currentCo2Num.value = 1000;
+      ventTimeSlider.value = 25; ventTimeNum.value = 25;
+      heaterTimeSlider.value = 0; heaterTimeNum.value = 0;
+      updateSimulator();
+    });
+    document.getElementById('presetMax').addEventListener('click', () => {
+      ventTimeSlider.value = 50; ventTimeNum.value = 50;
+      updateSimulator();
+    });
+
+    function updateSimulator() {
+      const startCo2 = Number(currentCo2Slider.value);
+      const ventMin = Math.max(0, Math.min(TOTAL_SIM_MINUTES, Number(ventTimeSlider.value)));
+      const heaterMin = Math.max(0, Math.min(TOTAL_SIM_MINUTES, Number(heaterTimeSlider.value)));
+      const ventStart = TOTAL_SIM_MINUTES - ventMin;
+
+      // Exact piecewise curve generation (0 to 50 min, 0.25-min steps)
+      const tAxis = [];
+      const co2Series = [];
+      const tempSeries = [];
+      const co2RateLabels = [];
+      const tempRateLabels = [];
+
+      let curC = startCo2;
+      let curT = INITIAL_ROOM_TEMP;
+      const dt = 0.25;
+
+      for (let t = 0; t <= TOTAL_SIM_MINUTES + 0.001; t += dt) {
+        const rt = Number(t.toFixed(2));
+        const evalT = rt < TOTAL_SIM_MINUTES ? rt : Math.max(0, TOTAL_SIM_MINUTES - dt);
+        const isVent = ventMin > 0 && evalT >= ventStart;
+        const isHeat = heaterMin > 0 && evalT < heaterMin;
+
+        const dC = isVent ? VENT_CO2_RATE : RISE_CO2_RATE;
+        // Temperature net rate: add ventilation cooling rate whenever ventilation is active
+        let dT;
+        let tempModeLabel;
+        if (isHeat && isVent) {
+          dT = HEATER_TEMP_RATE + VENT_TEMP_RATE; // +0.137 + (-0.034) = +0.103 ℃/분
+          tempModeLabel = `히터+환기 합산 (+${dT.toFixed(3)} ℃/분)`;
+        } else if (isHeat) {
+          dT = HEATER_TEMP_RATE;
+          tempModeLabel = `히터 가동 (+${dT.toFixed(3)} ℃/분)`;
+        } else if (isVent) {
+          dT = VENT_TEMP_RATE;
+          tempModeLabel = `환기 감률 (${dT.toFixed(3)} ℃/분)`;
+        } else {
+          dT = NON_VENT_TEMP_RATE;
+          tempModeLabel = `미환기·히터 끔 (${dT.toFixed(3)} ℃/분)`;
+        }
+
+        tAxis.push(rt);
+        co2Series.push(curC);
+        tempSeries.push(curT);
+        co2RateLabels.push(isVent ? `환기 중 (${dC.toFixed(1)} ppm/분)` : `미환기 (+${dC.toFixed(1)} ppm/분)`);
+        tempRateLabels.push(tempModeLabel);
+
+        if (rt < TOTAL_SIM_MINUTES) {
+          curC = Math.max(0, curC + dC * dt);
+          curT = curT + dT * dt;
+        }
+      }
+
+      const finalCo2 = co2Series[co2Series.length - 1];
+      const finalTemp = tempSeries[tempSeries.length - 1];
+
+      // Store latest data for hover readout sync
+      appState.simData = { tAxis, co2Series, tempSeries };
+
+      // Dual goal checks
+      const co2Pass = finalCo2 <= LEGAL_CO2_LIMIT;
+      const tempPass = finalTemp >= TEMP_MIN_TARGET && finalTemp <= TEMP_MAX_TARGET;
+      const bothPass = co2Pass && tempPass;
+
+      // Minimum ventilation time in 50 min to reach CO2 <= 1,000 ppm
+      const numerator = startCo2 + RISE_CO2_RATE * TOTAL_SIM_MINUTES - LEGAL_CO2_LIMIT;
+      const denominator = RISE_CO2_RATE - VENT_CO2_RATE; // 27.2 - (-29.5) = 56.7
+      const minVentNeeded = Math.max(0, numerator / denominator);
+
+      // Update KPI Cards
+      document.getElementById('kpiFinalCo2').textContent = `${Math.round(finalCo2).toLocaleString('ko-KR')} ppm`;
+      const co2Badge = document.getElementById('kpiCo2Badge');
+      if (co2Pass) {
+        co2Badge.textContent = '달성 (≤ 1,000 ppm)';
+        co2Badge.className = 'inline-block mt-1.5 text-xs font-semibold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700';
+      } else {
+        co2Badge.textContent = '초과 (> 1,000 ppm)';
+        co2Badge.className = 'inline-block mt-1.5 text-xs font-semibold px-2 py-0.5 rounded-full bg-rose-50 text-rose-700';
+      }
+
+      document.getElementById('kpiFinalTemp').textContent = `${finalTemp.toFixed(2)} ℃`;
+      const tempBadge = document.getElementById('kpiTempBadge');
+      if (tempPass) {
+        tempBadge.textContent = '달성 (18.0~20.0℃)';
+        tempBadge.className = 'inline-block mt-1.5 text-xs font-semibold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700';
+      } else if (finalTemp < TEMP_MIN_TARGET) {
+        tempBadge.textContent = '미달 (< 18.0℃)';
+        tempBadge.className = 'inline-block mt-1.5 text-xs font-semibold px-2 py-0.5 rounded-full bg-blue-50 text-blue-700';
+      } else {
+        tempBadge.textContent = '초과 (> 20.0℃)';
+        tempBadge.className = 'inline-block mt-1.5 text-xs font-semibold px-2 py-0.5 rounded-full bg-amber-50 text-amber-700';
+      }
+
+      document.getElementById('kpiPhaseText').textContent = `미환기 ${ventStart}분 → 환기 ${ventMin}분`;
+      const statusEl = document.getElementById('kpiGoalStatus');
+      const minVentEl = document.getElementById('kpiMinVent');
+      const extraEl = document.getElementById('kpiGoalExtra');
+
+      if (minVentNeeded <= TOTAL_SIM_MINUTES) {
+        minVentEl.textContent = formatMinSec(minVentNeeded);
+        extraEl.textContent = '50분 수업 내 CO₂ 기준 도달';
+      } else {
+        minVentEl.textContent = '50분 초과';
+        extraEl.textContent = `전 구간 환기해도 약 ${formatMinSec(minVentNeeded)} 소요`;
+      }
+
+      // Update prominent dual status banner
+      const bannerEl = document.getElementById('simStatusBanner');
+      const co2Summary = co2Pass
+        ? `CO₂: 달성 (${Math.round(finalCo2).toLocaleString('ko-KR')} ppm)`
+        : `CO₂: 초과 (${Math.round(finalCo2).toLocaleString('ko-KR')} ppm)`;
+      const tempSummary = tempPass
+        ? `온도: 달성 (${finalTemp.toFixed(2)}℃)`
+        : (finalTemp < TEMP_MIN_TARGET
+          ? `온도: 미달 (${finalTemp.toFixed(2)}℃)`
+          : `온도: 초과 (${finalTemp.toFixed(2)}℃)`);
+
+      if (bothPass) {
+        statusEl.textContent = '목표 달성!';
+        statusEl.className = 'text-2xl font-extrabold text-emerald-600 mt-1';
+        bannerEl.className = 'good-box text-sm mb-5';
+        bannerEl.innerHTML = `<strong>목표 달성! (CO₂·온도 모두 기준 충족)</strong><br>${co2Summary} / ${tempSummary}`;
+      } else {
+        statusEl.textContent = '미달성';
+        statusEl.className = 'text-2xl font-extrabold text-rose-600 mt-1';
+        bannerEl.className = 'warn-box text-sm mb-5';
+        bannerEl.innerHTML = `<strong>목표 미달성</strong> — 두 기준을 모두 만족해야 합니다.<br>${co2Summary} / ${tempSummary}`;
+      }
+
+      // Default live readout shows 50-min final values
+      document.getElementById('liveTime').textContent = formatMinSec(TOTAL_SIM_MINUTES);
+      document.getElementById('liveCo2').textContent = `${Math.round(finalCo2).toLocaleString('ko-KR')} ppm`;
+      document.getElementById('liveTemp').textContent = `${finalTemp.toFixed(2)} ℃`;
+
+      // Helper to build shared vertical event markers (Ventilation Start, Heater Start, Heater End)
+      function addEventMarkers(shapes, annotations) {
+        if (ventMin > 0) {
+          shapes.push({
+            type: 'line', x0: ventStart, x1: ventStart, y0: 0, y1: 1, yref: 'paper',
+            line: { color: '#e2a13a', width: 2, dash: 'dot' }
+          });
+          annotations.push({
+            x: ventStart, y: 1.0, yref: 'paper',
+            text: `환기 시작(${ventStart}분)`,
+            showarrow: false,
+            xanchor: ventStart === 0 ? 'left' : (ventStart >= 44 ? 'right' : 'center'),
+            xshift: ventStart === 0 ? 5 : (ventStart >= 44 ? -5 : 0),
+            yshift: -12,
+            font: { size: 11, color: '#b45309' }
+          });
+        }
+        if (heaterMin > 0) {
+          shapes.push({
+            type: 'line', x0: 0, x1: 0, y0: 0, y1: 1, yref: 'paper',
+            line: { color: '#8c6ac4', width: 2, dash: 'dot' }
+          });
+          annotations.push({
+            x: 0, y: 0.88, yref: 'paper',
+            text: '히터 시작(0분)',
+            showarrow: false, xanchor: 'left', xshift: 5,
+            font: { size: 11, color: '#6d28d9' }
+          });
+          if (heaterMin < TOTAL_SIM_MINUTES) {
+            shapes.push({
+              type: 'line', x0: heaterMin, x1: heaterMin, y0: 0, y1: 1, yref: 'paper',
+              line: { color: '#8c6ac4', width: 1.8, dash: 'dashdot' }
+            });
+            annotations.push({
+              x: heaterMin, y: 0.78, yref: 'paper',
+              text: `히터 종료(${heaterMin}분)`,
+              showarrow: false,
+              xanchor: heaterMin >= 42 ? 'right' : 'left',
+              xshift: heaterMin >= 42 ? -5 : 5,
+              font: { size: 11, color: '#6d28d9' }
+            });
+          }
+        }
+      }
+
+      const timeLabels = tAxis.map(t => formatMinSec(t));
+      const co2CustomData = timeLabels.map((lbl, i) => [lbl, co2RateLabels[i]]);
+      const tempCustomData = timeLabels.map((lbl, i) => [lbl, tempRateLabels[i]]);
+
+      // CO2 Plotly Chart (0~50 min)
+      const co2Shapes = [{
+        type: 'line', x0: 0, x1: 1, xref: 'paper',
+        y0: LEGAL_CO2_LIMIT, y1: LEGAL_CO2_LIMIT,
+        line: { color: '#28a36a', width: 2, dash: 'dash' }
+      }];
+      const co2Annotations = [{
+        x: 0.99, y: LEGAL_CO2_LIMIT, xref: 'paper',
+        text: '목표: 1,000 ppm 이하',
+        showarrow: false, xanchor: 'right', yshift: 11,
+        font: { size: 11, color: '#28a36a' }
+      }];
+      addEventMarkers(co2Shapes, co2Annotations);
+
+      const maxC = Math.max(LEGAL_CO2_LIMIT + 300, ...co2Series) + 180;
+
+      Plotly.react('simCo2Chart', [{
+        x: tAxis,
+        y: co2Series,
+        customdata: co2CustomData,
+        mode: 'lines',
+        name: '예상 CO₂',
+        line: { color: '#3478c8', width: 3 },
+        fill: 'tozeroy',
+        fillcolor: 'rgba(52, 120, 200, 0.08)',
+        hovertemplate: '<b>시간: %{customdata[0]}</b><br>예상 CO₂: <b>%{y:,.0f} ppm</b><br>상태: %{customdata[1]}<extra></extra>'
+      }], {
+        title: { text: '시간에 따른 예상 CO₂ 농도 (0~50분)', font: { size: 14, color: '#173b75' } },
+        margin: { l: 55, r: 20, t: 45, b: 45 },
+        paper_bgcolor: '#ffffff',
+        plot_bgcolor: '#ffffff',
+        xaxis: {
+          title: '수업 경과 시간 (분)',
+          range: [0, TOTAL_SIM_MINUTES],
+          gridcolor: '#f1f5f9',
+          showspikes: true,
+          spikemode: 'across',
+          spikesnap: 'cursor',
+          spikedash: 'dash',
+          spikecolor: '#64748b',
+          spikethickness: 1
+        },
+        yaxis: {
+          title: 'CO₂ 농도 (ppm)',
+          range: [0, maxC],
+          gridcolor: '#f1f5f9'
+        },
+        shapes: co2Shapes,
+        annotations: co2Annotations,
+        hovermode: 'x unified',
+        hoverdistance: -1,
+        spikedistance: -1,
+        hoverlabel: { bgcolor: '#0f172a', bordercolor: '#334155', font: { color: '#ffffff', size: 12 } }
+      }, { responsive: true, displayModeBar: false });
+
+      // Temperature Plotly Chart (0~50 min)
+      const tempShapes = [
+        {
+          type: 'rect', x0: 0, x1: 1, xref: 'paper',
+          y0: TEMP_MIN_TARGET, y1: TEMP_MAX_TARGET,
+          fillcolor: 'rgba(40, 163, 106, 0.12)',
+          line: { width: 0 }
+        },
+        {
+          type: 'line', x0: 0, x1: 1, xref: 'paper',
+          y0: TEMP_MIN_TARGET, y1: TEMP_MIN_TARGET,
+          line: { color: '#28a36a', width: 1.5, dash: 'dash' }
+        },
+        {
+          type: 'line', x0: 0, x1: 1, xref: 'paper',
+          y0: TEMP_MAX_TARGET, y1: TEMP_MAX_TARGET,
+          line: { color: '#28a36a', width: 1.5, dash: 'dash' }
+        }
+      ];
+      const tempAnnotations = [{
+        x: 0.99, y: 19.0, xref: 'paper',
+        text: '목표 온도: 18~20℃',
+        showarrow: false, xanchor: 'right',
+        font: { size: 11, color: '#15803d' }
+      }];
+      addEventMarkers(tempShapes, tempAnnotations);
+
+      const minT = Math.min(TEMP_MIN_TARGET - 1.0, ...tempSeries) - 0.5;
+      const maxT = Math.max(TEMP_MAX_TARGET + 1.5, ...tempSeries) + 0.8;
+
+      Plotly.react('simTempChart', [{
+        x: tAxis,
+        y: tempSeries,
+        customdata: tempCustomData,
+        mode: 'lines',
+        name: '예상 온도',
+        line: { color: '#e59a47', width: 3 },
+        fill: 'tozeroy',
+        fillcolor: 'rgba(229, 154, 71, 0.10)',
+        hovertemplate: '<b>시간: %{customdata[0]}</b><br>예상 온도: <b>%{y:.2f} ℃</b><br>변화율: %{customdata[1]}<extra></extra>'
+      }], {
+        title: { text: '시간에 따른 예상 내부 온도 (0~50분)', font: { size: 14, color: '#173b75' } },
+        margin: { l: 55, r: 20, t: 45, b: 45 },
+        paper_bgcolor: '#ffffff',
+        plot_bgcolor: '#ffffff',
+        xaxis: {
+          title: '수업 경과 시간 (분)',
+          range: [0, TOTAL_SIM_MINUTES],
+          gridcolor: '#f1f5f9',
+          showspikes: true,
+          spikemode: 'across',
+          spikesnap: 'cursor',
+          spikedash: 'dash',
+          spikecolor: '#64748b',
+          spikethickness: 1
+        },
+        yaxis: {
+          title: '내부 온도 (℃)',
+          range: [minT, maxT],
+          gridcolor: '#f1f5f9'
+        },
+        shapes: tempShapes,
+        annotations: tempAnnotations,
+        hovermode: 'x unified',
+        hoverdistance: -1,
+        spikedistance: -1,
+        hoverlabel: { bgcolor: '#0f172a', bordercolor: '#334155', font: { color: '#ffffff', size: 12 } }
+      }, { responsive: true, displayModeBar: false });
+
+      // Attach live hover readout listeners once
+      if (!appState.hoverBound) {
+        appState.hoverBound = true;
+        ['simCo2Chart', 'simTempChart'].forEach(chartId => {
+          const el = document.getElementById(chartId);
+          el.on('plotly_hover', ev => {
+            if (!ev || !ev.points || !ev.points.length || !appState.simData) return;
+            const idx = ev.points[0].pointIndex;
+            const { tAxis: ts, co2Series: cs, tempSeries: tmps } = appState.simData;
+            if (idx >= 0 && idx < ts.length) {
+              document.getElementById('liveTime').textContent = formatMinSec(ts[idx]);
+              document.getElementById('liveCo2').textContent = `${Math.round(cs[idx]).toLocaleString('ko-KR')} ppm`;
+              document.getElementById('liveTemp').textContent = `${tmps[idx].toFixed(2)} ℃`;
+            }
+          });
+          el.on('plotly_unhover', () => {
+            if (!appState.simData) return;
+            const { tAxis: ts, co2Series: cs, tempSeries: tmps } = appState.simData;
+            const last = ts.length - 1;
+            document.getElementById('liveTime').textContent = formatMinSec(ts[last]);
+            document.getElementById('liveCo2').textContent = `${Math.round(cs[last]).toLocaleString('ko-KR')} ppm`;
+            document.getElementById('liveTemp').textContent = `${tmps[last].toFixed(2)} ℃`;
+          });
+        });
+      }
+    }
+
+    // ==================== Tab 3: Overview Comparison Chart ====================
+    function renderOverviewChart() {
+      Plotly.newPlot('overviewBarChart', [{
+        x: [784.9, 2241.8],
+        y: ['스터디카페<br>(빈 공간·난방)', '실제 교실<br>(22명·미난방)'],
+        type: 'bar',
+        orientation: 'h',
+        marker: { color: ['#48a58b', '#e16c65'] },
+        text: ['784.9 ppm', '2,241.8 ppm'],
+        textposition: 'outside',
+        hovertemplate: '%{y}<br>평균 CO₂: <b>%{x:,.1f} ppm</b><extra></extra>'
+      }], {
+        title: { text: '공간별 전체 측정 평균 CO₂ 비교 (참고값)', font: { size: 14, color: '#173b75' } },
+        margin: { l: 105, r: 75, t: 48, b: 45 },
+        paper_bgcolor: '#ffffff',
+        plot_bgcolor: '#ffffff',
+        xaxis: { title: 'CO₂ 농도 (ppm)', range: [0, 2700], gridcolor: '#f1f5f9' },
+        shapes: [{
+          type: 'line', x0: LEGAL_CO2_LIMIT, x1: LEGAL_CO2_LIMIT, y0: 0, y1: 1, yref: 'paper',
+          line: { color: '#315d9c', width: 2, dash: 'dash' }
+        }],
+        annotations: [{
+          x: LEGAL_CO2_LIMIT, y: 1.0, yref: 'paper',
+          text: '1,000 ppm 기준',
+          showarrow: false, xanchor: 'left', xshift: 6, yshift: -10,
+          font: { size: 11, color: '#315d9c' }
+        }]
+      }, { responsive: true, displayModeBar: false });
+    }
+
+    // ==================== Tab 2: CSV Upload & Raw Time-Series Chart ====================
+    function showGlobalError(msg) {
+      const box = document.getElementById('globalError');
+      if (!msg) {
+        box.classList.add('hidden');
+        box.textContent = '';
+      } else {
+        box.textContent = msg;
+        box.classList.remove('hidden');
+      }
+    }
+
+    function parseCsvLine(line) {
+      const res = [];
+      let cur = '';
+      let inQuotes = false;
+      for (let i = 0; i < line.length; i++) {
+        const ch = line[i];
+        if (ch === '"') {
+          if (inQuotes && line[i + 1] === '"') {
+            cur += '"';
+            i++;
+          } else {
+            inQuotes = !inQuotes;
+          }
+        } else if (ch === ',' && !inQuotes) {
+          res.push(cur.trim());
+          cur = '';
+        } else {
+          cur += ch;
+        }
+      }
+      res.push(cur.trim());
+      return res;
+    }
+
+    function decodeBuffer(buffer) {
+      try {
+        const utf8 = new TextDecoder('utf-8', { fatal: true }).decode(buffer);
+        return utf8.replace(/^\uFEFF/, '');
+      } catch (e) {
+        try {
+          return new TextDecoder('euc-kr').decode(buffer);
+        } catch (err) {
+          return new TextDecoder('utf-8').decode(buffer).replace(/^\uFEFF/, '');
+        }
+      }
+    }
+
+    function standardizeCsv(text) {
+      const lines = text.split(/\r?\n/).filter(l => l.trim().length > 0);
+      if (lines.length < 2) throw new Error('CSV에 충분한 데이터 행이 없습니다.');
+
+      const headers = parseCsvLine(lines[0]);
+      const elapsedIdx = headers.findIndex(h => h.toLowerCase().includes('elapsed') || h.includes('경과'));
+      let co2Idx = headers.findIndex(h => h.includes('평균') && h.includes('이산화탄소'));
+      if (co2Idx === -1) {
+        co2Idx = headers.findIndex(h => h.includes('이산화탄소') || h.toLowerCase().includes('co2') || h.toLowerCase().includes('co₂'));
+      }
+      const tempIdx = headers.findIndex(h => h.includes('온도') && !h.startsWith('Unnamed'));
+
+      if (co2Idx === -1 || tempIdx === -1) {
+        throw new Error('CSV에서 이산화탄소 열과 내부 온도 열을 찾지 못했습니다.');
+      }
+
+      const rows = [];
+      for (let i = 1; i < lines.length; i++) {
+        const cols = parseCsvLine(lines[i]);
+        const sec = elapsedIdx !== -1 ? parseFloat(cols[elapsedIdx]) : (i - 1);
+        const co2 = parseFloat(cols[co2Idx]);
+        const temp = parseFloat(cols[tempIdx]);
+        if (!Number.isNaN(sec) && !Number.isNaN(co2) && !Number.isNaN(temp)) {
+          rows.push({ min: sec / 60, co2, temp });
+        }
+      }
+      if (!rows.length) throw new Error('유효한 수치 데이터를 추출하지 못했습니다.');
+      return rows;
+    }
+
+    function handleCsvUpload(inputId, key, statusId) {
+      const input = document.getElementById(inputId);
+      input.addEventListener('change', async () => {
+        const file = input.files && input.files[0];
+        if (!file) return;
+        try {
+          showGlobalError('');
+          const buf = await file.arrayBuffer();
+          const text = decodeBuffer(buf);
+          const rows = standardizeCsv(text);
+          appState[key] = rows;
+          document.getElementById(statusId).textContent = `불러옴: ${file.name} (${rows.length.toLocaleString('ko-KR')}개 기록)`;
+          document.getElementById(statusId).className = 'text-[11px] text-emerald-700 font-semibold mt-1';
+          document.querySelector(`input[name="placeRadio"][value="${key}"]`).checked = true;
+          document.getElementById('rawChartControls').classList.remove('hidden');
+          renderMeasurementTab();
+        } catch (err) {
+          showGlobalError(`CSV 읽기 오류: ${err.message}`);
+          document.getElementById(statusId).textContent = '파일 불러오기 실패';
+          document.getElementById(statusId).className = 'text-[11px] text-rose-600 font-semibold mt-1';
+        }
+      });
+    }
+
+    handleCsvUpload('classroomFile', 'classroom', 'classroomStatus');
+    handleCsvUpload('cafeFile', 'cafe', 'cafeStatus');
+
+    document.querySelectorAll('input[name="placeRadio"], input[name="metricRadio"]').forEach(el => {
+      el.addEventListener('change', renderMeasurementTab);
+    });
+
+    function renderMeasurementTab() {
+      const place = document.querySelector('input[name="placeRadio"]:checked').value;
+      const metric = document.querySelector('input[name="metricRadio"]:checked').value;
+      const rows = appState[place];
+      const container = document.getElementById('measurementContent');
+
+      if (!rows || !rows.length) {
+        container.classList.add('hidden');
+        return;
+      }
+      container.classList.remove('hidden');
+
+      const values = rows.map(r => metric === 'co2' ? r.co2 : r.temp);
+      const mean = values.reduce((a, b) => a + b, 0) / values.length;
+      const minVal = Math.min(...values);
+      const maxVal = Math.max(...values);
+      const unit = metric === 'co2' ? 'ppm' : '℃';
+
+      document.getElementById('statMean').textContent = `${mean.toFixed(1)} ${unit}`;
+      document.getElementById('statMin').textContent = `${minVal.toFixed(1)} ${unit}`;
+      document.getElementById('statMax').textContent = `${maxVal.toFixed(1)} ${unit}`;
+      document.getElementById('statCount').textContent = `${rows.length.toLocaleString('ko-KR')}개`;
+
+      // Downsample for smooth plotting while preserving final point
+      const step = rows.length > 600 ? 5 : 1;
+      const sampled = rows.filter((_, i) => i % step === 0);
+      if (sampled[sampled.length - 1] !== rows[rows.length - 1]) {
+        sampled.push(rows[rows.length - 1]);
+      }
+
+      const xVals = sampled.map(r => r.min);
+      const yVals = sampled.map(r => metric === 'co2' ? r.co2 : r.temp);
+      const labels = xVals.map(m => formatMinSec(m));
+      const yTitle = metric === 'co2' ? 'CO₂ 농도 (ppm)' : '내부 온도 (℃)';
+
+      const shapes = metric === 'co2' ? [{
+        type: 'line', x0: 0, x1: 1, xref: 'paper',
+        y0: LEGAL_CO2_LIMIT, y1: LEGAL_CO2_LIMIT,
+        line: { color: '#df5c5c', width: 2, dash: 'dash' }
+      }] : [];
+      const annotations = metric === 'co2' ? [{
+        x: 0.99, y: LEGAL_CO2_LIMIT, xref: 'paper',
+        text: '기준값 1,000 ppm',
+        showarrow: false, xanchor: 'right', yshift: 10,
+        font: { size: 11, color: '#df5c5c' }
+      }] : [];
+
+      Plotly.react('measurementChart', [{
+        x: xVals,
+        y: yVals,
+        customdata: labels,
+        mode: 'lines',
+        name: yTitle,
+        line: { color: metric === 'co2' ? '#3478c8' : '#e59a47', width: 2.5 },
+        hovertemplate: `<b>시간: %{customdata}</b><br>${yTitle}: <b>%{y:,.1f} ${unit}</b><extra></extra>`
+      }], {
+        margin: { l: 55, r: 20, t: 25, b: 45 },
+        paper_bgcolor: '#ffffff',
+        plot_bgcolor: '#ffffff',
+        xaxis: {
+          title: '측정 시간 (분)',
+          gridcolor: '#f1f5f9',
+          showspikes: true,
+          spikemode: 'across',
+          spikesnap: 'cursor',
+          spikedash: 'dash',
+          spikecolor: '#64748b',
+          spikethickness: 1
+        },
+        yaxis: { title: yTitle, gridcolor: '#f1f5f9' },
+        shapes,
+        annotations,
+        hovermode: 'x unified',
+        hoverdistance: -1,
+        spikedistance: -1,
+        hoverlabel: { bgcolor: '#0f172a', bordercolor: '#334155', font: { color: '#ffffff', size: 12 } }
+      }, { responsive: true, displayModeBar: false });
+    }
+
+    // ==================== Tab 4: Rate Calculator ====================
+    function updateRateCalculator() {
+      const s = parseFloat(document.getElementById('calcStart').value);
+      const e = parseFloat(document.getElementById('calcEnd').value);
+      const m = parseFloat(document.getElementById('calcMinutes').value);
+      const out = document.getElementById('calcResult');
+      if (Number.isNaN(s) || Number.isNaN(e) || Number.isNaN(m) || m <= 0) {
+        out.textContent = '유효한 값을 입력하세요';
+        return;
+      }
+      const rate = (e - s) / m;
+      const sign = rate >= 0 ? '+' : '';
+      out.textContent = `${sign}${rate.toFixed(2)} ppm/분`;
+    }
+
+    ['calcStart', 'calcEnd', 'calcMinutes'].forEach(id => {
+      document.getElementById(id).addEventListener('input', updateRateCalculator);
+    });
+
+    // ==================== Initialization & Responsive Resize ====================
+    window.addEventListener('load', () => {
+      try {
+        updateSimulator();
+        renderOverviewChart();
+        updateRateCalculator();
+      } catch (err) {
+        showGlobalError(`초기화 오류: ${err.message}`);
+      }
+    });
+
+    window.addEventListener('resize', () => {
+      if (appState.activeTab === 't-sim') {
+        Plotly.Plots.resize('simCo2Chart');
+        Plotly.Plots.resize('simTempChart');
+      } else if (appState.activeTab === 't-overview') {
+        Plotly.Plots.resize('overviewBarChart');
+      } else if (appState.activeTab === 't-data' && !document.getElementById('measurementContent').classList.contains('hidden')) {
+        Plotly.Plots.resize('measurementChart');
+      }
+    });
+  </script>
+</body>
+</html>
